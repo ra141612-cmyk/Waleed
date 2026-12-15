@@ -19,7 +19,7 @@ p{color:#c4d0df}
 .item{background:#172638;border:1px solid #294052;border-radius:18px;padding:25px 10px;text-align:center;font-size:20px}
 .about{background:#111e2e;padding:25px;border-radius:18px;margin:20px 0}
 footer{text-align:center;color:#91a3b5;padding:30px;font-size:14px}
-</style>
+button,input{font:inherit;color:inherit;background:#172638;border:1px solid #294052;border-radius:12px;padding:10px}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #62e6cd}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.controls input{flex:1;min-width:180px}.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.result{background:#172638;border-radius:12px;padding:12px;overflow-wrap:anywhere}.result img{width:100%;height:180px;object-fit:contain}.result a{color:#62e6cd}.result audio,.result video{width:100%}.active{border-color:#62e6cd} </style>
 </head>
 <body>
 <header>WALEED TV</header>
@@ -39,7 +39,12 @@ footer{text-align:center;color:#91a3b5;padding:30px;font-size:14px}
 <div class="item">🎙️<br>البودكاست</div>
 <div class="item">🌍<br>الوثائقيات</div>
 </section>
-<section class="about">
+<section class="about" id="catalog">
+<h2>مكتبة المحتوى التجريبية</h2><p>أدخل مفتاح anon العام القديم للمشروع للاختبار. لا تستخدم مفتاح service_role. لا يتم حفظ المفتاح.</p>
+<div class="controls"><input id="key" type="password" autocomplete="off" placeholder="مفتاح anon العام" aria-label="مفتاح anon العام"><button id="connect">اتصال</button></div>
+<div class="controls" id="sections"></div><form class="controls" id="search"><input id="query" placeholder="ابحث عن المحتوى" aria-label="بحث"><button>بحث</button></form>
+<p id="status" role="status">بانتظار الاتصال</p><div id="sources"></div><div class="results" id="results"></div>
+</section><section class="about">
 <h2>عن تلفزيون وليد</h2>
 <p>مشروع شخصي غير تجاري يهدف إلى تسهيل اكتشاف المحتوى المرئي والمسموع من المصادر الرسمية والمصرح بها، مع الاهتمام باللغة العربية وتجربة الاستخدام على الشاشات الذكية.</p>
 </section>
@@ -53,5 +58,13 @@ footer{text-align:center;color:#91a3b5;padding:30px;font-size:14px}
 </section>
 </main>
 <footer>© 2026 Waleed TV | تلفزيون وليد</footer>
-</body>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);let section='all',controller;const sections={all:'الكل',movie:'الأفلام',series:'المسلسلات',tv:'القنوات',radio:'الإذاعات',podcast:'البودكاست',news:'الأخبار'};
+function el(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
+function safe(v){try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
+for(const [id,label] of Object.entries(sections)){const b=el('button',label);b.type='button';b.dataset.section=id;b.onclick=()=>{section=id;load()};$('sections').append(b)}
+async function load(){const key=$('key').value.trim();if(!key){$('status').textContent='أدخل مفتاح anon العام أولاً';return}if(controller)controller.abort();const c=new AbortController();controller=c;for(const b of $('sections').children)b.classList.toggle('active',b.dataset.section===section);$('status').textContent='جاري جلب المحتوى…';$('results').replaceChildren();$('sources').replaceChildren();try{const r=await fetch('https://rpaphcgkhrxvzvddzvuh.supabase.co/functions/v1/unified-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,apikey:key},body:JSON.stringify({section,query:$('query').value.trim(),limit:20}),signal:c.signal});const d=await r.json();if(!r.ok)throw Error('HTTP '+r.status);if(c!==controller)return;$('status').textContent='عدد النتائج: '+d.count;for(const src of d.sources||[])$('sources').append(el('p',src.source+' / '+src.type+': '+(src.error?'تعذر الجلب':src.count)));for(const item of d.items||[]){const card=el('article');card.className='result';const image=safe(item.image);if(image){const img=el('img');img.src=image;img.loading='lazy';img.alt='';card.append(img)}card.append(el('h3',item.title),el('p',item.source+' • '+(sections[item.type]||item.type)));const url=safe(item.url);if(url){const a=el('a','المصدر الأصلي');a.href=url;a.target='_blank';a.rel='noopener noreferrer';card.append(a)}const stream=safe(item.stream_url);if(stream&&['radio','podcast'].includes(item.type)){const b=el('button','تشغيل الصوت');b.onclick=()=>{const audio=el('audio');audio.controls=true;audio.src=stream;audio.onerror=()=>card.append(el('p','تعذر تشغيل هذا الرابط'));b.replaceWith(audio);audio.play().catch(()=>{})};card.append(b)}else card.append(el('p','بيانات المحتوى فقط'));if(item.attribution){const a=el('a',item.license||'نسب المصدر');const href=safe(item.attribution);if(href){a.href=href;card.append(a)}}$('results').append(card)}}catch(e){if(c===controller&&!c.signal.aborted)$('status').textContent='تعذر الاتصال: '+e.message}}
+$('connect').onclick=load;$('search').onsubmit=e=>{e.preventDefault();load()};
+</script></body>
 </html>
